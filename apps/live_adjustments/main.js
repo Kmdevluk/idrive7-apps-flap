@@ -33,9 +33,10 @@ const { XDriveControl } = require('./xdrive');
 const { XDriveLive } = require('./xdrive_live');
 const { CancelHold } = require('./cancel_hold');
 const CancelFlap = require('./cancel_flap');
+const DriveFlap = require('./drive_flap');
 const { rescan, EVERY_MS: RESCAN_MS } = require('./rescan');
 const Car = require('./kit/car');
-const { AutoFlap } = require('./auto');
+const { AutoFlap, modeName } = require('./auto');
 const { PinLock } = require('./pin');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -113,6 +114,11 @@ mgu.run({
             window: () => { const d = car.data(); return !d.demo && d.condition >= 7; },
             holdMs: CancelFlap.HOLD_MS, setting: CancelFlap.SETTING, signature: CancelFlap.SIGNATURE, what: 'flap Open / Close',
         });
+        // Comfort -> Adaptive -> Comfort within 4 s: the same flap toggle (drive_flap.js, its own setting, read only)
+        const driveFlap = new DriveFlap.DriveFlap({
+            fire: CancelFlap.makeToggle({ auto, controller, log, repaint, panicked: () => panicked }),
+            get: (k) => settings.get(k), log, name: modeName,
+        });
         const press = (mode) => () => { if (panicked && mode !== 'OEM') return null; const p = auto.press(mode); repaint(); return p.then(repaint).catch((e) => log.error('action', e)); };
         // a tune action: repaint at once (shows "Sending…"), then again with the DME's answer
         const tuneAct = (fn) => () => { if (panicked) return null; const p = fn(); repaint(); return p.then(repaint).catch((e) => log.error('tune', e)); };
@@ -188,7 +194,10 @@ mgu.run({
         // the driving mode (notified on change), also while the app is not on screen: Drive mode follows it
         ctx.signals.watch(FES, '1', {
             statusFESVehicleDynamicSwitchHMI: (s) => {
-                const p = auto.driveMode(s && s.actualValueModeDrivingExperience);
+                const raw = s && s.actualValueModeDrivingExperience;
+                driveFlap.onMode(raw);
+                if (driveFlap.on) return;        // the gesture owns the mode changes, Drive mode does not follow them
+                const p = auto.driveMode(raw);
                 if (p) p.then(repaint);
             },
         }, log).then((s) => log.info('drive mode ' + (s && s.error ? 'error: ' + s.error : 'subscribed')));
