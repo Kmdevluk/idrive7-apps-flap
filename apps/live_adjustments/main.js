@@ -32,6 +32,7 @@ const { TuneControl } = require('./tune');
 const { XDriveControl } = require('./xdrive');
 const { XDriveLive } = require('./xdrive_live');
 const { CancelHold } = require('./cancel_hold');
+const CancelFlap = require('./cancel_flap');
 const { rescan, EVERY_MS: RESCAN_MS } = require('./rescan');
 const Car = require('./kit/car');
 const { AutoFlap } = require('./auto');
@@ -104,6 +105,14 @@ mgu.run({
             armed: () => xdrive.enabled,
             window: () => xdrive.wheelWindow(),
         });
+        // the same key held 1 s: the flap Open <-> Close, the ambient light flashes red / blue (its own setting, cancel_flap.js).
+        // Not only stationary, unlike xDrive: the ignition on is enough. Disarmed, the flap is simulated.
+        const flapHold = new CancelHold(ctx, {
+            fire: CancelFlap.makeToggle({ auto, controller, log, repaint, panicked: () => panicked }),
+            armed: () => true,
+            window: () => { const d = car.data(); return !d.demo && d.condition >= 7; },
+            holdMs: CancelFlap.HOLD_MS, setting: CancelFlap.SETTING, signature: CancelFlap.SIGNATURE, what: 'flap Open / Close',
+        });
         const press = (mode) => () => { if (panicked && mode !== 'OEM') return null; const p = auto.press(mode); repaint(); return p.then(repaint).catch((e) => log.error('action', e)); };
         // a tune action: repaint at once (shows "Sending…"), then again with the DME's answer
         const tuneAct = (fn) => () => { if (panicked) return null; const p = fn(); repaint(); return p.then(repaint).catch((e) => log.error('tune', e)); };
@@ -140,6 +149,7 @@ mgu.run({
             v.pages = list;
             v.page = page;
             v.tune = tune.view();
+            v.flapWheel = flapHold.view();
             v.pin = pin.locked() && PIN_PAGES.indexOf(page) >= 0 ? pin.view(page) : null;
             if (page === 'xDrive' || page === 'xDrive live') {
                 const r = xdrive.tick();             // DBE1 read now and then, only on this tab
@@ -197,7 +207,7 @@ mgu.run({
         setInterval(rescan({ car, dmeLost: lost, xdrive, controller, log, repaint }), RESCAN_MS);
         await render();
         // the BDC is read for the Cancel key only now: the page is up and the units identified (one diagnostic link)
-        setTimeout(() => hold.start(), 3000);
+        setTimeout(() => { hold.start(); flapHold.start(); }, 3000);
         log.info('exhaust_control ready (source=' + controller.source + ', adapter=' + controller.adapter.name + ')');
     },
 });

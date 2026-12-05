@@ -67,6 +67,10 @@ class CancelHold {
         this.log = ctx.log;
         this.settings = ctx.settings;
         this.fire = opts.fire;
+        this.holdMs = opts.holdMs || HOLD_MS;            // how long the key is held to fire (xDrive: 4 s)
+        this.setting = opts.setting || SETTING;          // off | learn | on
+        this.sigKey = opts.signature || SIGNATURE;       // the learned key, kept in settings.json
+        this.what = opts.what || 'xDrive off / on';      // for the log and the screen
         this.armed = opts.armed || (() => true);
         this.window = opts.window || (() => true);
         this.paused = false;            // the setting is on but the ignition is off or the car moves
@@ -88,11 +92,11 @@ class CancelHold {
         this.note = null;
     }
 
-    get mode() { const m = this.settings && this.settings.get(SETTING); return m === 'learn' || m === 'on' ? m : 'off'; }
+    get mode() { const m = this.settings && this.settings.get(this.setting); return m === 'learn' || m === 'on' ? m : 'off'; }
     get did() { return DIDS[this.didAt]; }
     /** The key's signature for the DID in use: learned for it, else the documented one (E4B4). */
     get signature() {
-        const st = parseStored(this.settings && this.settings.get(SIGNATURE));
+        const st = parseStored(this.settings && this.settings.get(this.sigKey));
         if (st && st.did === this.did) return st.sig;
         return KNOWN[this.did] || null;
     }
@@ -113,14 +117,14 @@ class CancelHold {
     start() {
         if (this.settings && this.settings.onChange) {
             this.settings.onChange((key, value) => {
-                if (key !== SETTING) return;
+                if (key !== this.setting) return;
                 this.idle = null; this.learn = null; this.downAt = 0; this.note = null;
                 if (this.supported === false) { this.supported = null; this.didAt = 0; this.bytes = null; }   // a settings change checks the BDC again
-                this.log.info('wheel: Cancel hold ' + value);
+                this.log.info('wheel: Cancel hold (' + this.setting + ') ' + value);
             });
         }
-        const st = parseStored(this.settings && this.settings.get(SIGNATURE));
-        this.log.info('wheel: Cancel hold ' + this.mode + (st ? ' (learned ' + didHex(st.did) + ':' + formatSignature(st.sig) + ')' : ' (E4B4: byte 6 known; D081: to be learned)'));
+        const st = parseStored(this.settings && this.settings.get(this.sigKey));
+        this.log.info('wheel: Cancel hold (' + this.setting + ') ' + this.mode + (st ? ' (learned ' + didHex(st.did) + ':' + formatSignature(st.sig) + ')' : ' (E4B4: byte 6 known; D081: to be learned)'));
         this.timer = this.setTimer(() => { this.poll().catch((e) => this.log.warn('wheel poll: ' + e)); }, POLL_MS);
     }
 
@@ -193,9 +197,9 @@ class CancelHold {
         if (back.length) {
             const latched = L.candidate.filter((p) => back.indexOf(p) < 0);
             this.log.info('wheel: learned Cancel = ' + formatSignature(back) + (latched.length ? ' (latched, left out: ' + formatSignature(latched) + ')' : ''));
-            this.settings.set(SIGNATURE, didHex(this.did) + ':' + formatSignature(back));
-            this.settings.set(SETTING, 'on');                     // resets learn / idle through onChange
-            this.note = 'Cancel learned · hold Cancel 4 s: xDrive off / on';
+            this.settings.set(this.sigKey, didHex(this.did) + ':' + formatSignature(back));
+            this.settings.set(this.setting, 'on');                     // resets learn / idle through onChange
+            this.note = 'Cancel learned · hold Cancel ' + (this.holdMs / 1000) + ' s: ' + this.what;
         } else if (now - L.heldAt >= LEARN_RELEASE_MS) {
             this.log.warn('wheel: learn failed - ' + L.key + ' did not go back after release (a latch, not the button)');
             this.learn = null;
@@ -209,10 +213,10 @@ class CancelHold {
         if (!down) { this.downAt = 0; return; }
         if (!this.downAt) { this.downAt = now; this.log.info('wheel: Cancel down'); }
         if (now < this.blockedUntil || this.firedFor === this.downAt) return;
-        if (now - this.downAt >= HOLD_MS) {
+        if (now - this.downAt >= this.holdMs) {
             this.firedFor = this.downAt;
             this.blockedUntil = now + REARM_MS;
-            this.log.info('wheel: Cancel held ' + (now - this.downAt) + ' ms -> xDrive off / on');
+            this.log.info('wheel: Cancel held ' + (now - this.downAt) + ' ms -> ' + this.what);
             Promise.resolve().then(() => this.fire()).catch((e) => this.log.error('wheel fire', e));
         }
     }
@@ -229,9 +233,9 @@ class CancelHold {
         else if (this.paused) text = 'Cancel hold waits for: ignition on, car stationary';
         else if (this.mode === 'learn') text = this.note || 'Learn: hold Cancel about 3 s, then release';
         else if (this.supported === null) text = 'Looking for the steering-wheel buttons in the BDC...';
-        else if (!sig) text = 'Cancel not learned yet · Settings > xDrive: Cancel hold 4 s > Learn';
-        else if (this.downAt) text = 'Cancel held ' + Math.min(HOLD_MS / 1000, Math.floor((this.now() - this.downAt) / 1000)) + ' / ' + (HOLD_MS / 1000) + ' s';
-        else text = this.note || 'Hold Cancel 4 s: xDrive off / back on';
+        else if (!sig) text = 'Cancel not learned yet · Settings > Cancel hold > Learn';
+        else if (this.downAt) text = 'Cancel held ' + Math.min(this.holdMs / 1000, Math.floor((this.now() - this.downAt) / 1000)) + ' / ' + (this.holdMs / 1000) + ' s';
+        else text = this.note || 'Hold Cancel ' + (this.holdMs / 1000) + ' s: ' + this.what;
         return { mode: this.mode, learned: !!sig, text, bdc: this.bdcIndex, did: didHex(this.did), raw: this.bytes ? hexOf(this.bytes) : null };
     }
 }
