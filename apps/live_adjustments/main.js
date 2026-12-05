@@ -34,6 +34,7 @@ const { XDriveLive } = require('./xdrive_live');
 const { CancelHold } = require('./cancel_hold');
 const CancelFlap = require('./cancel_flap');
 const DriveFlap = require('./drive_flap');
+const ButtonLog = require('./button_log');
 const { rescan, EVERY_MS: RESCAN_MS } = require('./rescan');
 const Car = require('./kit/car');
 const { AutoFlap, modeName } = require('./auto');
@@ -201,6 +202,8 @@ mgu.run({
                 if (p) p.then(repaint);
             },
         }, log).then((s) => log.info('drive mode ' + (s && s.error ? 'error: ' + s.error : 'subscribed')));
+        // the car's buttons only to the log (button_log.js, read only): which button gives which value
+        new ButtonLog.ButtonLog({ signals: ctx.signals, get: (k) => settings.get(k), log }).start();
         // the Close rpm guard, also while the app is not on screen
         setInterval(() => { auto.tick().catch((e) => log.error('rpm', e)); }, 250);
 

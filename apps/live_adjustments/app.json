@@ -2,7 +2,7 @@
   "id": "live_adjustments",
   "title": "Engine Config",
   "description": "Engine Config for BMW MGU ID7. Exhaust Flap: OEM, OPEN and CLOSE over the car's own diagnostic link, or following the driving mode (Sport open, Eco Pro closed); held against the DME's timeout, Close handed back above a set engine speed. With BM3 or MHD picked in Settings: engine map switching, burbles, ASD and Max Cooling. Experimental: xDrive off until the ignition cycle (DSC LMV_FUNKTION), behind its own setting",
-  "version": "0.9.27",
+  "version": "0.9.28",
   "vendor": "custom",
   "loggingId": "OAA0",
   "iconGlyph": "sliders",
@@ -33,13 +33,19 @@
       "vehicleConditionNoCrc": "s"
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
-      "statusFESVehicleDynamicSwitchHMI": "rs"
+      "statusFESVehicleDynamicSwitchHMI": "rs",
+      "statusSwitchDriveDynamicSport2": "rs"
+    },
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "_optional": "button log: the buttons around the controller",
+      "statusPushButtonsState": "rs"
     },
     "de.bmw.infotainment.vehicle.CDS2": {
       "_optional": "xDrive live: g and yaw rate",
       "statusLongitudinalAccelerationMassCenter": "rs",
       "statusLateralAccelerationMassCenter": "rs",
-      "statusYawVelocityVehicle": "rs"
+      "statusYawVelocityVehicle": "rs",
+      "statusPushButtonMSA2": "rs"
     },
     "de.bmw.infrastructure.analytics.BasicDataSet": {
       "_optional": "xDrive live: the front / rear split",
@@ -255,6 +261,16 @@
       "options": [
         ["off", "Off · the driving mode only goes to the log"],
         ["on", "On · mode button to Adaptive and back within 4 s: flap Open / Close, ambient flash (Drive mode does not follow then)"]
+      ]
+    },
+    {
+      "key": "buttonLog",
+      "label": "Log the car's buttons",
+      "type": "choice",
+      "default": "on",
+      "options": [
+        ["on", "On · the controller buttons, Auto Start / Stop and the Sport switch go to the log, nothing is switched"],
+        ["off", "Off"]
       ]
     },
     {
