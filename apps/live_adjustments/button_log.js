@@ -16,7 +16,7 @@ const MAX_LINES = 400;
 const SETTING = 'buttonLog';
 
 class ButtonLog {
-    /** o.signals ctx.signals, o.get(key), o.log, o.now() */
+    /** o.signals ctx.signals, o.get(key), o.log, o.now(), o.onCcu(value) the controller buttons, also with the log off */
     constructor(o) { this.o = o; this.last = {}; this.n = 0; this.now = o.now || Date.now; }
     get on() { return this.o.get(SETTING) !== 'off'; }
     onValue(name, v) {
@@ -32,7 +32,7 @@ class ButtonLog {
     start() {
         if (!this.o.signals || !this.o.signals.watch) return;
         SOURCES.forEach((src) => {
-            const handlers = {}; handlers[src.field] = (v) => this.onValue(src.name, v);
+            const handlers = {}; handlers[src.field] = (v) => { if (src.name === 'ccu' && this.o.onCcu) { try { this.o.onCcu(v); } catch (e) { this.o.log.warn('button ccu: ' + (e && e.message || e)); } } this.onValue(src.name, v); };
             Promise.resolve(this.o.signals.watch(src.iface, '1', handlers, this.o.log))
                 .then((s) => this.o.log.info('button ' + src.name + ' ' + (s && s.error ? 'error: ' + s.error : 'subscribed')))
                 .catch((e) => this.o.log.warn('button ' + src.name + ' not watched: ' + (e && e.message || e)));

@@ -35,6 +35,7 @@ const { CancelHold } = require('./cancel_hold');
 const CancelFlap = require('./cancel_flap');
 const DriveFlap = require('./drive_flap');
 const ButtonLog = require('./button_log');
+const TouchFlap = require('./touch_flap');
 const { rescan, EVERY_MS: RESCAN_MS } = require('./rescan');
 const Car = require('./kit/car');
 const { AutoFlap, modeName } = require('./auto');
@@ -203,7 +204,12 @@ mgu.run({
             },
         }, log).then((s) => log.info('drive mode ' + (s && s.error ? 'error: ' + s.error : 'subscribed')));
         // the car's buttons only to the log (button_log.js, read only): which button gives which value
-        new ButtonLog.ButtonLog({ signals: ctx.signals, get: (k) => settings.get(k), log }).start();
+        // a controller button touched 5 s (not pressed): the same flap toggle (touch_flap.js, its own setting, read only)
+        const touchFlap = new TouchFlap.TouchFlap({
+            fire: CancelFlap.makeToggle({ auto, controller, log, repaint, panicked: () => panicked }),
+            get: (k) => settings.get(k), log,
+        });
+        new ButtonLog.ButtonLog({ signals: ctx.signals, get: (k) => settings.get(k), log, onCcu: (v) => touchFlap.onButtons(v) }).start();
         // the Close rpm guard, also while the app is not on screen
         setInterval(() => { auto.tick().catch((e) => log.error('rpm', e)); }, 250);
 
