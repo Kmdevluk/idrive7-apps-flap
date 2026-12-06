@@ -1,0 +1,38 @@
+{
+  "id": "flap_splash",
+  "title": "Klappe",
+  "description": "Shows the car from the rear for 5 s whenever Engine Config switches the exhaust flap: KLAPPE AUF with flames out of the tailpipes, KLAPPE ZU with a last puff. Pictures only, nothing is sent to the car",
+  "version": "0.1.0",
+  "vendor": "custom",
+  "loggingId": "OAA5",
+  "iconGlyph": "KL",
+  "mguHmi": ["ID7"],
+  "requires": { "idrive7-renderd": "2.1.18" },
+  "signals": {},
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Klappe",
+      "chrome": false,
+      "buttons": [
+        ["BTN_AUF", "Klappe auf"],
+        ["BTN_ZU", "Klappe zu"],
+        ["BTN_SETTINGS", "Settings"]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "show",
+      "label": "Show when the flap is switched",
+      "type": "choice",
+      "default": "front",
+      "options": [
+        ["off", "Off"],
+        ["on", "Only while this app is on screen"],
+        ["front", "Always: open this app for the 5 s (experimental)"]
+      ]
+    }
+  ]
+}

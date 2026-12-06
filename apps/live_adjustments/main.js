@@ -36,6 +36,8 @@ const CancelFlap = require('./cancel_flap');
 const DriveFlap = require('./drive_flap');
 const ButtonLog = require('./button_log');
 const TouchFlap = require('./touch_flap');
+const Splash = require('./splash');
+const FlapNote = require('./kit/flapnote');
 const { rescan, EVERY_MS: RESCAN_MS } = require('./rescan');
 const Car = require('./kit/car');
 const { AutoFlap, modeName } = require('./auto');
@@ -121,6 +123,15 @@ mgu.run({
             fire: CancelFlap.makeToggle({ auto, controller, log, repaint, panicked: () => panicked }),
             get: (k) => settings.get(k), log, name: modeName,
         });
+        // the flap switched to Open / Close, by whatever: the car's picture for 5 s (splash.js, its own setting, draws only)
+        const splash = new Splash.Splash({ get: (k) => settings.get(k), ui, log, repaint: () => repaint() });
+        // and a note for the Klappe app, which shows it in pixel pictures over any screen (kit/flapnote.js, a file in /tmp)
+        let noted;
+        const note = () => {
+            const d = auto.desired, was = noted;
+            noted = d;
+            if (was !== undefined && was !== d && (d === 'OPEN' || d === 'CLOSED') && Date.now() - splash.born >= Splash.QUIET_MS) FlapNote.write('live_adjustments', d);
+        };
         const press = (mode) => () => { if (panicked && mode !== 'OEM') return null; const p = auto.press(mode); repaint(); return p.then(repaint).catch((e) => log.error('action', e)); };
         // a tune action: repaint at once (shows "Sending…"), then again with the DME's answer
         const tuneAct = (fn) => () => { if (panicked) return null; const p = fn(); repaint(); return p.then(repaint).catch((e) => log.error('tune', e)); };
@@ -168,7 +179,9 @@ mgu.run({
             }
             const t = ctx.theme();
             const cv = ctx.canvas(UI.W, UI.H) || new Canvas(UI.W, UI.H);
-            UI.draw(cv, G, t, v, acts);           // acts → the kit draws OEM/OPEN/CLOSE, active one red
+            splash.watch(auto.desired); note();
+            if (splash.active()) Splash.draw(cv, G, t, v, splash.view());
+            else UI.draw(cv, G, t, v, acts);           // acts → the kit draws OEM/OPEN/CLOSE, active one red
             await ui.image('MAIN_GFX', cv);
         };
 
@@ -211,7 +224,7 @@ mgu.run({
         });
         new ButtonLog.ButtonLog({ signals: ctx.signals, get: (k) => settings.get(k), log, onCcu: (v) => touchFlap.onButtons(v) }).start();
         // the Close rpm guard, also while the app is not on screen
-        setInterval(() => { auto.tick().catch((e) => log.error('rpm', e)); }, 250);
+        setInterval(() => { auto.tick().catch((e) => log.error('rpm', e)); splash.watch(auto.desired); note(); }, 250);
 
         await controller.start();        // read-only: detect DME + read state, no actuation
         await tune.start(controller.link);   // nothing at all while "Tuning software" is Off
